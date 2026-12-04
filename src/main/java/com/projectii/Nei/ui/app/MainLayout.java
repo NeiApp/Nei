@@ -1,6 +1,7 @@
 package com.projectii.Nei.ui.app;
 
 import com.projectii.Nei.service.serviceImpl.AlarmBroadcaster;
+import com.projectii.Nei.ui.model.DeviceSettings;
 import com.projectii.Nei.ui.service.SettingsUiService;
 import com.projectii.Nei.ui.shared.Appearance;
 import com.projectii.Nei.ui.welcome.WelcomeView;
@@ -81,7 +82,6 @@ public class MainLayout extends Div implements RouterLayout, BeforeEnterObserver
         shortcut(Key.DIGIT_5, "review");
         shortcut(Key.DIGIT_6, "settings");
         shortcut(Key.DIGIT_7, "completed");   // NEW
-        Appearance.apply(this, settings.device());
     }
 
     private Div buildStatusBar() {
@@ -136,6 +136,22 @@ public class MainLayout extends Div implements RouterLayout, BeforeEnterObserver
         railButtons.forEach((route, b) -> {
             if (route.equals(current)) b.addClassName("active"); else b.removeClassName("active");
         });
+
+        // the variables the snippet needs
+        DeviceSettings dev = settings.device();
+        String mode = dev.themeMode == null ? "light" : dev.themeMode.toLowerCase();
+        String accent = dev.accent == null ? "#B28DFF" : dev.accent;
+
+        // the snippet you pasted
+        getUI().ifPresent(ui -> ui.getPage().executeJs(
+                "const el = document.documentElement;"
+                        + "el.classList.remove('theme-dark','theme-warm','sidebar-transparent','nei-reduce-motion');"
+                        + "if ($0 !== 'light') el.classList.add('theme-' + $0);"
+                        + "if ($1) el.classList.add('sidebar-transparent');"
+                        + "if ($2) el.classList.add('nei-reduce-motion');"
+                        + "el.style.setProperty('--nei-accent', $3);"
+                        + "console.log('applied:', el.className, el.style.getPropertyValue('--nei-accent'));",
+                mode, dev.sidebarTransparent, dev.reduceMotion, accent));
     }
 
     @Override

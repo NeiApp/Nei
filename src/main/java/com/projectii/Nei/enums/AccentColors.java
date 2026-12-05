@@ -19,7 +19,11 @@ public enum AccentColors {
     }
 
     public static AccentColors fromHex(String hex) {
-        for (AccentColors c : values()) if (c.hex.equalsIgnoreCase(hex)) return c;
-        return YELLOW;
+        for (AccentColors c : values()) {
+            if (c.hex.equalsIgnoreCase(hex)) {
+                return c;
+            }
+        }
+        return PURPLE; // fallback only after checking all of them
     }
 }

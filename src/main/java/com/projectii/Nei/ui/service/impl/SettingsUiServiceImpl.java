@@ -12,6 +12,7 @@ import com.projectii.Nei.ui.model.AccountSettings;
 import com.projectii.Nei.ui.model.DeviceSettings;
 import com.projectii.Nei.ui.service.NoteUiService;
 import com.projectii.Nei.ui.service.SettingsUiService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ import java.util.UUID;
  * The screens edit the AccountSettings / DeviceSettings objects directly and call save(),
  * so this class keeps one instance of each and copies them to and from that row.
  */
+@Slf4j
 @Service
 @Profile("!mock")
 public class SettingsUiServiceImpl implements SettingsUiService {
@@ -124,7 +126,7 @@ public class SettingsUiServiceImpl implements SettingsUiService {
         device.reduceMotion = s.isReduceMotion();
         device.quickAddShortcut = nvl(s.getQuickAddShortcut(), device.quickAddShortcut);
         device.sound = nvl(s.getAlarmSound(), AlarmSounds.SOFT_CHIME).label();
-        device.accent = nvl(s.getAccentColor(), AccentColors.YELLOW).hex();
+        device.accent = nvl(s.getAccentColor(), AccentColors.PURPLE).hex();
         device.themeMode = nvl(s.getThemeMode(), "light");
         device.sidebarTransparent = s.isSidebarTransparent();
     }
@@ -152,6 +154,7 @@ public class SettingsUiServiceImpl implements SettingsUiService {
         s.setQuickAddShortcut(device.quickAddShortcut);
         s.setAlarmSound(AlarmSounds.fromLabel(device.sound));
         s.setAccentColor(AccentColors.fromHex(device.accent));
+        log.info(s.getAccentColor().name());
         s.setThemeMode(device.themeMode);
         s.setSidebarTransparent(device.sidebarTransparent);
     }

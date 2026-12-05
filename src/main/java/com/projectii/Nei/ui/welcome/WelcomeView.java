@@ -31,7 +31,6 @@ public class WelcomeView extends NeiView implements BeforeEnterObserver {
     public WelcomeView(SettingsUiService settings) {
         this.settings = settings;
         refresh();
-        Appearance.apply(this, settings.device());
     }
 
     @Override

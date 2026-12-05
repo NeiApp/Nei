@@ -79,13 +79,14 @@
 
 /* title left, flags right (shown on hover / selected) */
 .nei-task-body { flex: 1; min-width: 0; display: flex; flex-direction: row; align-items: center; gap: 12px; }
-.nei-task-title { flex: 1; min-width: 0; font-size: 15px; color: var(--nei-text); line-height: 1.35; overflow-wrap: anywhere; }
+.nei-task-title { flex: 1; min-width: 0; font-size: 13px; color: var(--nei-text); line-height: 1.35; overflow-wrap: anywhere; }
 
 .nei-task-flags {
     flex: none; margin-left: auto;
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
     opacity: 0; transition: opacity .12s;
 }
+
 .nei-task:hover .nei-task-flags,
 .nei-task.selected .nei-task-flags { opacity: .7; }
 
@@ -221,3 +222,22 @@
 .theme-dark .nei-det-empty-cat { filter: invert(1); mix-blend-mode: screen; }
 .theme-dark .nei-over { background: color-mix(in srgb, #ff6961 22%, var(--nei-surface)); color: #ff8a80; }
 /* dark ink for .nei-tag stays in base.css (cross-view CONSTANT policy) */
+
+
+/* ---- time range field ---- */
+.nei-timerange { width: 100%; }
+.nei-tr-pickers { display: flex; align-items: center; gap: 8px; }
+.nei-tr-pickers vaadin-time-picker { flex: 1; min-width: 0; }
+.nei-tr-pickers > span:nth-child(2) { color: var(--nei-muted); }
+.nei-tr-summary { font-size: 12px; font-weight: 700; color: var(--nei-accent-soft-text); min-width: 34px; text-align: right; }
+
+.nei-tr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nei-tr-chip {
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    color: var(--nei-muted); background: var(--nei-panel); border: 1px solid var(--nei-line);
+    cursor: pointer; user-select: none; transition: background .12s, color .12s;
+}
+.nei-tr-chip:hover { background: var(--nei-accent); color: var(--nei-accent-text);
+}
+
+.nei-today vaadin-time-picker::part(input-field) { background: var(--nei-panel); border-radius: 12px; }

@@ -1,5 +1,6 @@
 package com.projectii.Nei.ui.settings;
 
+import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
@@ -52,7 +53,7 @@ public class SettingsView extends NeiView {
 
     private void applyAppearance(DeviceSettings dev) {
         String mode = dev.themeMode == null ? "light" : dev.themeMode.toLowerCase();
-        String accent = dev.accent == null ? "#f7c531" : dev.accent;
+        String accent = dev.accent == null ? "#B28DFF" : dev.accent;
 
         getUI().ifPresent(ui -> ui.getPage().executeJs(
                 "const el = document.documentElement;"
@@ -63,6 +64,7 @@ public class SettingsView extends NeiView {
                         + "el.style.setProperty('--nei-accent', $3);",
                 mode, dev.sidebarTransparent, dev.reduceMotion, accent));
     }
+
 
     private Component buildSettings() {
         // --- profile and time
@@ -521,5 +523,11 @@ public class SettingsView extends NeiView {
         yes.addClassName("nei-danger");
         d.getFooter().add(new Button("Cancel", e -> d.close()), yes);
         d.open();
+    }
+
+    @Override
+    protected void onAttach(AttachEvent attachEvent) {
+        super.onAttach(attachEvent);
+        applyAppearance();
     }
 }

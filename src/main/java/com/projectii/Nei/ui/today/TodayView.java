@@ -1,31 +1,39 @@
 package com.projectii.Nei.ui.today;
-
+// Keep your existing package + project imports (NeiView, MainLayout, TaskItem, SubItem,
+// TaskUiService, SettingsUiService, UiState, TaskDialogs, TimeRangeField).
+// Vaadin imports used by this file:
+import com.projectii.Nei.ui.app.MainLayout;
+import com.projectii.Nei.ui.model.SubItem;
+import com.projectii.Nei.ui.model.TaskItem;
+import com.projectii.Nei.ui.service.SettingsUiService;
+import com.projectii.Nei.ui.service.TaskUiService;
+import com.projectii.Nei.ui.shared.NeiView;
+import com.projectii.Nei.ui.shared.TaskDialogs;
+import com.projectii.Nei.ui.shared.TimeRangeField;
+import com.projectii.Nei.ui.shared.UiState;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.dependency.CssImport;
-import com.vaadin.flow.component.html.*;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.data.value.ValueChangeMode;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-
-import com.projectii.Nei.ui.model.*;
-import com.projectii.Nei.ui.service.*;
-import com.projectii.Nei.ui.shared.*;
-import com.projectii.Nei.ui.app.MainLayout;
 
 @CssImport("./styles/today.css")
 @Route(value = "today", layout = MainLayout.class)
@@ -343,26 +351,51 @@ public class TodayView extends NeiView {
         DatePicker due = new DatePicker();
         due.setValue(t.due);
 
-        TextField time = new TextField();
-        time.setPlaceholder("e.g. 09:00 - 10:00");
-        time.setValue(t.time);
+        // start/end pickers + duration chips (reads/writes the same "09:00 - 10:00" string)
+        TimeRangeField time = new TimeRangeField();
+        time.setValue(t.time == null ? "" : t.time);
 
         Div tags = new Div(tag("Tag 1", "tag-a"), tag("+ Add tag", "tag-c"));
         tags.addClassName("nei-tags");
 
+        // ---- subtasks ----
         Div addSub = new Div(new Icon(VaadinIcon.PLUS), new Span("Add subtask"));
         addSub.addClassName("nei-det-addsub");
 
         Div subs = new Div();
         subs.addClassName("nei-subs");
         for (SubItem s : t.subs) {
-            Div subRow = new Div();
-            subRow.addClassName("nei-sub-row");
-            Checkbox cb = new Checkbox();
-            cb.setValue(s.done);
-            subRow.add(cb, new Span(s.title));
-            subs.add(subRow);
+            subs.add(subRow(t, s));
         }
+
+        TextField subInput = new TextField();
+        subInput.setPlaceholder("Subtask title, press Enter");
+        subInput.setWidthFull();
+        subInput.addClassName("nei-sub-input");
+        subInput.setVisible(false);
+
+        addSub.addClickListener(e -> {
+            subInput.setVisible(true);
+            subInput.focus();
+        });
+
+        subInput.addKeyDownListener(Key.ENTER, e -> {
+            String v = subInput.getValue() == null ? "" : subInput.getValue().trim();
+            if (v.isEmpty()) return;
+
+            SubItem s = new SubItem(v, false);
+            t.subs.add(s);
+            tasks.save(t);
+
+            subs.add(subRow(t, s));      // append directly, no refresh() (keeps unsaved edits)
+
+            subInput.clear();
+            subInput.focus();
+        });
+        subInput.addKeyDownListener(Key.ESCAPE, e -> {
+            subInput.clear();
+            subInput.setVisible(false);
+        });
 
         String note = t.note == null ? "" : t.note;
 
@@ -403,6 +436,10 @@ public class TodayView extends NeiView {
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         save.addClassName("nei-btn-primary");
         save.addClickListener(e -> {
+            if (time.isInvalid()) {
+                Notification.show("Fix the time range first");
+                return;
+            }
             t.title = title.getValue();
             t.description = desc.getValue();
             if (list.getValue() != null) t.list = list.getValue();
@@ -421,11 +458,25 @@ public class TodayView extends NeiView {
                 sec("Description", desc),
                 sec("When", propRow("Time", time), propRow("Due date", due)),
                 sec("Where", propRow("List", list), tagsBlock("Tags", tags)),
-                sec("Subtasks", addSub, subs),
+                sec("Subtasks", addSub, subInput, subs),
                 sec("Note", noteSec),
                 sec("Reminder", alarmBtn),
                 actions);
         return wrap;
+    }
+
+    /** One subtask row; toggling the checkbox saves immediately. */
+    private Component subRow(TaskItem t, SubItem s) {
+        Div row = new Div();
+        row.addClassName("nei-sub-row");
+        Checkbox cb = new Checkbox();
+        cb.setValue(s.done);
+        cb.addValueChangeListener(e -> {
+            s.done = e.getValue();
+            tasks.save(t);
+        });
+        row.add(cb, new Span(s.title));
+        return row;
     }
 
     private Component sec(String label, Component... body) {

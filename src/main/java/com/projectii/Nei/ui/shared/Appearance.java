@@ -2,6 +2,7 @@ package com.projectii.Nei.ui.shared;
 
 import com.projectii.Nei.ui.model.DeviceSettings;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 
 /**
  * Applies theme mode, sidebar transparency, accent colour and reduce-motion
@@ -13,21 +14,16 @@ public final class Appearance {
         // utility class — never instantiated
     }
 
-    public static void apply(Component any, DeviceSettings dev) {
-        if (any == null || dev == null) {
-            return;
-        }
-
-        String mode   = (dev.themeMode == null) ? "light" : dev.themeMode.toLowerCase();
-        String accent = (dev.accent   == null) ? "#f7c531" : dev.accent;
-
-        any.getElement().executeJs(
+    public static void apply(UI ui, DeviceSettings dev) {
+        String mode = dev.themeMode == null ? "light" : dev.themeMode.toLowerCase();
+        String accent = dev.accent == null ? "#B28DFF" : dev.accent;
+        ui.getPage().executeJs(
                 "const el = document.documentElement;"
                         + "el.classList.remove('theme-dark','theme-warm','sidebar-transparent','nei-reduce-motion');"
-                        + "if ($1 !== 'light') el.classList.add('theme-' + $1);"
-                        + "if ($2) el.classList.add('sidebar-transparent');"
-                        + "if ($3) el.classList.add('nei-reduce-motion');"
-                        + "el.style.setProperty('--nei-accent', $4);",
+                        + "if ($0 !== 'light') el.classList.add('theme-' + $0);"
+                        + "if ($1) el.classList.add('sidebar-transparent');"
+                        + "if ($2) el.classList.add('nei-reduce-motion');"
+                        + "el.style.setProperty('--nei-accent', $3);",
                 mode, dev.sidebarTransparent, dev.reduceMotion, accent);
     }
 }

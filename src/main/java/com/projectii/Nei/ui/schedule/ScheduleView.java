@@ -1,8 +1,14 @@
 package com.projectii.Nei.ui.schedule;
 
+import com.projectii.Nei.enums.RunStatus;
+import com.projectii.Nei.payload.response.RunStateDto;
+import com.projectii.Nei.service.SchedulerService;
+import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.Html;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
@@ -23,11 +29,13 @@ import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.data.value.ValueChangeMode;
+import com.vaadin.flow.shared.Registration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.function.Consumer;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,13 +49,65 @@ import com.projectii.Nei.ui.app.MainLayout;
 @PageTitle("Schedule | Nei")
 public class ScheduleView extends NeiView {
     private final TaskUiService tasks;
-    private final UiState state;
+    private final SchedulerService scheduler;
+    private final UiState state;          // needs:  public UUID runId;
 
-    public ScheduleView(TaskUiService tasks, UiState state) {
+    /** live run for this render (null = not playing) */
+    private RunStateDto run;
+    /** which task the screen currently shows as active, used by the poll to detect changes */
+    private UUID shownTaskId;
+    private Registration pollReg;
+
+    public ScheduleView(TaskUiService tasks, SchedulerService scheduler, UiState state) {
         this.tasks = tasks;
+        this.scheduler = scheduler;
         this.state = state;
         refresh();
     }
+
+    // ---------- keep the screen in sync when the backend timer moves to the next task ----------
+
+    @Override
+    protected void onAttach(AttachEvent e) {
+        super.onAttach(e);
+        UI ui = e.getUI();
+        ui.setPollInterval(10_000);
+        pollReg = ui.addPollListener(ev -> {
+            if (state.runId == null) return;
+            RunStateDto s = loadRun();
+            UUID now = s == null ? null : s.currentTaskId();
+            if (!Objects.equals(shownTaskId, now)) refresh();   // only rebuild when something changed
+        });
+    }
+
+    @Override
+    protected void onDetach(DetachEvent e) {
+        if (pollReg != null) pollReg.remove();
+        e.getUI().setPollInterval(-1);
+        super.onDetach(e);
+    }
+
+    /** Reads the run from the backend. Clears runId if it stopped or completed. */
+    private RunStateDto loadRun() {
+        if (state.runId == null) return null;
+        try {
+            RunStateDto s = scheduler.getState(state.runId);
+            if (s.status() != RunStatus.RUNNING) {
+                state.runId = null;
+                return null;
+            }
+            return s;
+        } catch (Exception ex) {
+            state.runId = null;   // run no longer exists
+            return null;
+        }
+    }
+
+    private boolean isActive(TaskItem t) {
+        return run != null && run.currentTaskId() != null && run.currentTaskId().toString().equals(t.id);
+    }
+
+    // ---------- render ----------
 
     @Override
     protected void refresh() {
@@ -56,19 +116,31 @@ public class ScheduleView extends NeiView {
     }
 
     private Component buildSchedule() {
+        run = loadRun();
+        shownTaskId = run == null ? null : run.currentTaskId();
+
         Div page = new Div();
         page.addClassName("nei-schedule");
 
         Div titles = new Div(new H1("Schedule"),
                 new Paragraph("Drag the hand to arrange. Pull from the right dot to another task to thread them. Double-click a thread to cut it."));
-        Button play = new Button(state.running == null ? "Play" : "Restart", new Icon(VaadinIcon.PLAY), e -> startFlow());
+        Button play = new Button(run == null ? "Play" : "Restart", new Icon(VaadinIcon.PLAY), e -> startFlow());
         play.addClassName("nei-btn-primary");
-        Button stop = new Button("Stop", new Icon(VaadinIcon.STOP), e -> { state.running = null; refresh(); });
+        Button stop = new Button("Stop", new Icon(VaadinIcon.STOP), e -> stopFlow());
         stop.addClassName("nei-btn-ghost");
         Div bar = new Div(titles);
         bar.addClassName("nei-schedule-bar");
-        if (state.running != null) {
-            Span now = new Span("Now: " + state.running.title + (state.running.next != null ? "  \u2192  next: " + state.running.next.title : ""));
+        if (run != null) {
+            String text;
+            if (run.currentTaskId() != null) {
+                text = "Now: " + run.currentTaskTitle()
+                        + (run.nextTaskId() != null ? "  \u2192  next: " + run.nextTaskTitle() : "");
+            } else {
+                text = run.waitingUntil() != null
+                        ? "Waiting for the next chain at " + run.waitingUntil()
+                        : "Waiting for the next chain";
+            }
+            Span now = new Span(text);
             now.addClassName("nei-now");
             bar.add(now);
         }
@@ -90,9 +162,10 @@ public class ScheduleView extends NeiView {
     }
 
     private Component flowNode(TaskItem t) {
+        boolean active = isActive(t);
         Div n = new Div();
         n.addClassName("nei-node");
-        n.addClassName(t.done ? "done" : t == state.running ? "active" : "idle");
+        n.addClassName(t.done ? "done" : active ? "active" : "idle");
         n.getElement().setAttribute("data-id", t.id);
         n.getStyle().set("left", t.x + "px").set("top", t.y + "px");
 
@@ -112,7 +185,7 @@ public class ScheduleView extends NeiView {
         body.addClassName("nei-node-body");
 
         n.add(in, grip, body, out);
-        if (t == state.running) {
+        if (active) {
             Button fin = new Button("Finished, next \u2192", e -> finishCurrent());
             fin.addClassName("nei-btn-primary");
             n.add(fin);
@@ -124,7 +197,7 @@ public class ScheduleView extends NeiView {
         StringBuilder sb = new StringBuilder("[");
         for (TaskItem t : tasks.all()) {
             if (t.next == null) continue;
-            String st = t.done ? "done" : t == state.running ? "active" : "idle";
+            String st = t.done ? "done" : isActive(t) ? "active" : "idle";
             if (sb.length() > 1) sb.append(",");
             sb.append("{\"from\":\"").append(t.id).append("\",\"to\":\"").append(t.next.id)
                     .append("\",\"state\":\"").append(st).append("\"}");
@@ -132,22 +205,44 @@ public class ScheduleView extends NeiView {
         return sb.append("]").toString();
     }
 
+    // ---------- actions: all go through the real SchedulerService ----------
+
     private void startFlow() {
-        state.running = tasks.all().stream()
-                .filter(t -> !t.done && tasks.all().stream().noneMatch(o -> o.next == t))
-                .findFirst().orElse(null);
-        if (state.running == null) Notification.show("Nothing to run. Add tasks or thread some together.");
+        try {
+            RunStateDto s = (state.runId == null)
+                    ? scheduler.play(LocalDate.now())
+                    : scheduler.restart(state.runId);
+            state.runId = s.runId();
+        } catch (IllegalStateException ex) {
+            Notification.show(ex.getMessage() == null ? "Thread some tasks first" : ex.getMessage());
+        }
+        refresh();
+    }
+
+    private void stopFlow() {
+        if (state.runId != null) {
+            try {
+                scheduler.stop(state.runId);
+            } catch (Exception ignored) { /* run already gone */ }
+            state.runId = null;
+        }
         refresh();
     }
 
     private void finishCurrent() {
-        if (state.running == null) return;
-        state.running.done = true;
-        tasks.save(state.running); // MOCK: taskService.completeATaskHandler(id)
-        TaskItem nxt = state.running.next;
-        while (nxt != null && nxt.done) nxt = nxt.next;
-        state.running = nxt;
-        Notification.show(state.running == null ? "All done. Nice work." : "Up next: " + state.running.title);
+        if (state.runId == null) return;
+        try {
+            RunStateDto s = scheduler.finishCurrent(state.runId);
+            if (s.status() == RunStatus.COMPLETED) {
+                Notification.show("All done. Nice work.");
+            } else if (s.currentTaskId() != null) {
+                Notification.show("Up next: " + s.currentTaskTitle());
+            } else {
+                Notification.show("Chain finished. Waiting for the next one.");
+            }
+        } catch (IllegalStateException ex) {
+            Notification.show(ex.getMessage());
+        }
         refresh();
     }
 
@@ -231,7 +326,7 @@ public class ScheduleView extends NeiView {
 
         @ClientCallable
         public void move(String id, double x, double y) {
-            tasks.move(id, x, y);
+            scheduler.updatePosition(UUID.fromString(id), x, y);   // saves posX / posY on Task
         }
 
         @ClientCallable

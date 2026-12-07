@@ -24,6 +24,7 @@ public class NeiApplication implements AppShellConfigurator {
 	public void configurePage(AppShellSettings settings) {
 		settings.addFavIcon("icon", "META-INF/resources/icons/cat.png", "256x256");
 		settings.addLink("shortcut icon", "META-INF/resources/icons/cat.png");
+		settings.addMetaTag("theme-color", "#FDF3D8");
 	}
 
 	public static void main(String[] args) {

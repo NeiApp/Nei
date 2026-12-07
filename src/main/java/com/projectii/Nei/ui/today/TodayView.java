@@ -1,4 +1,5 @@
 package com.projectii.Nei.ui.today;
+
 // Keep your existing package + project imports (NeiView, MainLayout, TaskItem, SubItem,
 // TaskUiService, SettingsUiService, UiState, TaskDialogs, TimeRangeField).
 // Vaadin imports used by this file:
@@ -31,6 +32,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -354,6 +356,7 @@ public class TodayView extends NeiView {
         // start/end pickers + duration chips (reads/writes the same "09:00 - 10:00" string)
         TimeRangeField time = new TimeRangeField();
         time.setValue(t.time == null ? "" : t.time);
+        time.setNextStartSupplier(() -> nextFreeStart(t, due.getValue()));
 
         Div tags = new Div(tag("Tag 1", "tag-a"), tag("+ Add tag", "tag-c"));
         tags.addClassName("nei-tags");
@@ -383,7 +386,7 @@ public class TodayView extends NeiView {
             String v = subInput.getValue() == null ? "" : subInput.getValue().trim();
             if (v.isEmpty()) return;
 
-            SubItem s = new SubItem(v, false);
+            SubItem s = new SubItem(v,false);   // adjust to your SubItem constructor
             t.subs.add(s);
             tasks.save(t);
 
@@ -463,6 +466,32 @@ public class TodayView extends NeiView {
                 sec("Reminder", alarmBtn),
                 actions);
         return wrap;
+    }
+
+    /** Start for a new task: end of the last task on that date; never in the past; 09:00 if nothing else. */
+    private LocalTime nextFreeStart(TaskItem current, LocalDate day) {
+        LocalDate d = day == null ? LocalDate.now() : day;
+        LocalTime latest = null;
+        for (TaskItem x : tasks.all()) {
+            if (x == current || x.done || x.due == null || !x.due.equals(d)) continue;
+            LocalTime end = endOf(x.time);
+            if (end != null && (latest == null || end.isAfter(latest))) latest = end;
+        }
+        if (d.equals(LocalDate.now())) {
+            LocalTime now = LocalTime.now().withSecond(0).withNano(0);
+            now = now.plusMinutes((5 - now.getMinute() % 5) % 5);
+            if (latest == null || now.isAfter(latest)) return now;
+        }
+        return latest != null ? latest : LocalTime.of(9, 0);
+    }
+
+    private LocalTime endOf(String range) {
+        if (range == null || !range.contains("-")) return null;
+        try {
+            return LocalTime.parse(range.split("-")[1].trim());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** One subtask row; toggling the checkbox saves immediately. */

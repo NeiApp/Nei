@@ -6,16 +6,17 @@ spring:
 
   #h2-console
   h2:
-    enabled: true
-    path: /h2-console
-    settings:
-      web-allow-others: false
+    console:
+      enabled: true
+      path: /h2-console
+      settings:
+        web-allow-others: false
 
 # roadmap #1 done: H2 now keeps its data in ./data/nei.mv.db, so tasks and settings survive a restart.
 # (back to throw-away data: use  jdbc:h2:mem:testdb  here)
  #datasource
   datasource:
-    url: jdbc:h2:file:./data/nei
+    url: jdbc:h2:file:C:/Users/DELL/Downloads/Nei/data/nei;AUTO_SERVER=TRUE
     driver-class-name: org.h2.Driver
     username: sa
     password: password
@@ -30,6 +31,7 @@ spring:
       hibernate:
         format_sql: true
 
+
 server:
-  port: 0
+  port: 8085
   address: 127.0.0.1

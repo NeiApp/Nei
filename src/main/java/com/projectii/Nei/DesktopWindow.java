@@ -1,5 +1,6 @@
 package com.projectii.Nei;
 
+import com.vaadin.flow.server.AppShellSettings;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import javax.swing.*;
@@ -46,4 +47,5 @@ public class DesktopWindow {
         }
         return "msedge";
     }
+
 }

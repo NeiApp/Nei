@@ -1,0 +1,136 @@
+/* =========================================================
+   COMPACT CARD — the small, quiet look used by the desktop
+   toolbar. Everything reads your theme variables, so light,
+   dark and warm all work. Put this file in:
+   src/main/frontend/styles/compact.css
+   ========================================================= */
+
+.nei-c {
+    --lumo-body-text-color: var(--nei-text);
+    --lumo-secondary-text-color: var(--nei-muted);
+    width: 100%; max-width: 700px; margin: 0 auto;   /* a centered column inside the medium window */
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 22px 28px 18px;
+    color: var(--nei-text);
+    font-size: 14px;
+}
+
+/* ---- header: "Saturday  December 19, 2026"  ...  [ ... ] ---- */
+.nei-c-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    min-height: 30px;
+}
+.nei-c-title { display: flex; align-items: baseline; gap: 8px; }
+.nei-c-day { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.nei-c-date { font-size: 15px; font-weight: 500; }
+
+.nei-c-more {
+    width: 28px; height: 28px; min-width: 0; margin: 0; padding: 0;
+    border: 0; border-radius: 50%; box-shadow: none;
+    background: color-mix(in srgb, var(--nei-text) 10%, transparent);
+    color: var(--nei-text);
+    display: grid; place-items: center; cursor: pointer;
+}
+.nei-c-more vaadin-icon { width: 14px; height: 14px; color: inherit; }
+.nei-c-more:hover { background: color-mix(in srgb, var(--nei-text) 16%, transparent); }
+
+/* ---- body ---- */
+.nei-c-body {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column; gap: 24px;
+    overflow-y: auto; scrollbar-width: none;
+}
+.nei-c-body::-webkit-scrollbar { width: 0; height: 0; }
+
+.nei-c-line { font-size: 13.5px; color: var(--nei-muted); margin-bottom: 8px; }
+.nei-c-strong { color: var(--nei-text); font-weight: 700; }
+
+/* the thin vertical line beside each list */
+.nei-c-list {
+    display: flex; flex-direction: column; gap: 1px;
+    margin-left: 4px; padding-left: 10px;
+    border-left: 2px solid color-mix(in srgb, var(--nei-text) 13%, transparent);
+}
+
+.nei-c-row {
+    display: flex; align-items: center; gap: 11px;
+    min-height: 34px; padding: 4px 8px; border-radius: 10px;
+    transition: background 0.12s ease;
+}
+.nei-c-row:hover { background: color-mix(in srgb, var(--nei-text) 6%, transparent); }
+
+/* the empty circle */
+.nei-c-check {
+    position: relative; flex: none;
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 1.5px solid color-mix(in srgb, var(--nei-text) 45%, transparent);
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+.nei-c-check::before { content: ""; position: absolute; inset: -8px; }   /* bigger click area */
+.nei-c-check:hover {
+    border-color: var(--nei-accent);
+    background: color-mix(in srgb, var(--nei-accent) 28%, transparent);
+}
+
+.nei-c-text {
+    flex: 1; min-width: 0; cursor: pointer;
+    font-size: 14px; line-height: 1.35;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nei-c-at { color: var(--nei-muted); }
+.nei-c-time { font-weight: 700; }
+
+.nei-c-meta { flex: none; font-size: 12px; color: var(--nei-muted); }
+.nei-c-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.nei-c-dot.is-personal { background: #ef6f6c; }
+.nei-c-dot.is-work { background: #4cc3d9; }
+
+.nei-c-empty {
+    margin: auto; padding: 40px 0;
+    color: var(--nei-muted); font-size: 14px; text-align: center;
+}
+.nei-c-warn { font-size: 12.5px; color: #e5736b; }
+
+/* ---- add row ---- */
+.nei-c-add {
+    flex: none; margin-top: 14px; padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--nei-text) 9%, transparent);
+}
+.nei-c-add vaadin-text-field::part(input-field) {
+    background: transparent; border-radius: 10px; padding-left: 4px;
+}
+.nei-c-add vaadin-text-field::part(input-field):hover,
+.nei-c-add vaadin-text-field[focused]::part(input-field) {
+    background: color-mix(in srgb, var(--nei-text) 6%, transparent);
+}
+
+/* ---- editor mode ---- */
+.nei-c-back {
+    min-width: 0; margin: 0; padding: 0 8px 0 2px;
+    border: 0; box-shadow: none; background: transparent;
+    color: var(--nei-muted); font-weight: 600; cursor: pointer;
+}
+.nei-c-back:hover { color: var(--nei-text); }
+.nei-c-back vaadin-icon { width: 14px; height: 14px; }
+.nei-c-editor { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.nei-c-editor::-webkit-scrollbar { width: 0; height: 0; }
+.nei-c-editor .nei-det-editor { padding: 0 2px 8px; }
+
+/* same soft field look as the old Today page (those rules were scoped to .nei-today) */
+.nei-c vaadin-text-field::part(input-field),
+.nei-c vaadin-text-area::part(input-field),
+.nei-c vaadin-select::part(input-field),
+.nei-c vaadin-date-picker::part(input-field) {
+    background: var(--nei-panel);
+    border-radius: 12px;
+}
+.nei-c .nei-det-title::part(input-field) { background: transparent; border-radius: 0; }
+.nei-c .nei-add::part(input-field) { padding-left: 4px; }

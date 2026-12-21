@@ -10,35 +10,17 @@ import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.Html;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.datepicker.DatePicker;
-import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.html.*;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.select.Select;
-import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
-import com.vaadin.flow.component.timepicker.TimePicker;
-import com.vaadin.flow.component.textfield.TextArea;
-import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.shared.Registration;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.YearMonth;
-import java.util.function.Consumer;
-import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.ArrayList;
-import java.util.List;
 import com.projectii.Nei.ui.model.*;
 import com.projectii.Nei.ui.service.*;
 import com.projectii.Nei.ui.shared.*;
@@ -150,11 +132,18 @@ public class ScheduleView extends NeiView {
 
         FlowCanvas canvas = new FlowCanvas();
         canvas.add(new Html("<svg class='nei-threads'></svg>"));
-        int i = 0;
+        int i = 0, shown = 0;
         for (TaskItem t : tasks.all()) {
             if (t.x < 0) { t.x = 40 + (i % 4) * 250; t.y = 60 + (i / 4) * 150; tasks.save(t); }
             i++;
+            if (t.done && run == null) continue;     // run is over: hide finished tasks
+            shown++;
             canvas.add(flowNode(t));
+        }
+        if (shown == 0) {
+            Div empty = new Div("Nothing scheduled. Everything is done.");
+            empty.addClassName("nei-empty");
+            canvas.add(empty);
         }
         canvas.init(linksJson());
         page.add(bar, canvas);

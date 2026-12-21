@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -108,7 +109,8 @@ public class TaskUiServiceImpl implements TaskUiService {
         t.setPosX(item.x < 0 ? null : item.x);
         t.setPosY(item.y < 0 ? null : item.y);
 
-        setAlarm(t, item.alarm);
+        // only touch the alarm when the minutes changed, so a plain save never resets its timer
+        if (!Objects.equals(alarmMinutes(t), item.alarm)) setAlarm(t, item.alarm);
 
         t.getSubTasks().clear();                      // orphanRemoval deletes the old rows
         for (SubItem s : item.subs) t.addSubTask(fromSub(s));
@@ -260,9 +262,27 @@ public class TaskUiServiceImpl implements TaskUiService {
 
     private void setAlarm(Task t, Integer minutes) {
         if (minutes == null) { t.setAlarm(null); return; }   // orphanRemoval deletes it
-        Alarm a = t.getAlarm() == null ? new Alarm() : t.getAlarm();
+
+        // same rules as TaskService.createAlarmReminder
+        LocalDate date = t.getDate() != null ? t.getDate() : LocalDate.now();
+        LocalTime from = t.getStartTime() != null ? t.getStartTime() : LocalTime.now();
+        LocalTime to = t.getEndTime() != null ? t.getEndTime() : LocalTime.MAX;
+        LocalDateTime startAt = date.atTime(from);
+        LocalDateTime stopAt = date.atTime(to);
+
+        if (!stopAt.isAfter(startAt))
+            throw new IllegalStateException("The alarm end must be after its start");
+        if (!stopAt.isAfter(LocalDateTime.now()))
+            throw new IllegalStateException("This task's time has already passed, so an alarm can't fire");
+
+        Alarm a = new Alarm();
         a.setIntervalMinutes(minutes);
+        a.setStartAt(startAt);
+        a.setStopAt(stopAt);
+        a.setNextFireAt(startAt);   // first reminder at the start time
+        a.setActive(true);          // this was the missing piece: it stayed false before
         t.setAlarm(a);
+        t.setRecurring(true);
     }
 
     /** SubTasks entity: assumed "title" and boolean "done". */

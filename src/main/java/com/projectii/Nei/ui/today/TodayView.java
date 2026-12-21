@@ -1,7 +1,5 @@
 package com.projectii.Nei.ui.today;
-// Keep your existing package + project imports (NeiView, MainLayout, TaskItem, SubItem,
-// TaskUiService, SettingsUiService, UiState, TaskDialogs, TimeRangeField).
-// Vaadin imports used by this file:
+
 import com.projectii.Nei.ui.app.MainLayout;
 import com.projectii.Nei.ui.model.SubItem;
 import com.projectii.Nei.ui.model.TaskItem;
@@ -16,6 +14,7 @@ import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.contextmenu.ContextMenu;
 import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.html.Div;
@@ -31,302 +30,254 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
-@CssImport("./styles/today.css")
+/**
+ * Today, as a small quiet card: the date, what is scheduled, what is left to do.
+ * Click a task to edit it (the editor takes over the card), Save or the back arrow returns to the list.
+ */
+@CssImport("./styles/today.css")     // still needed: the task editor's styles live here
+@CssImport("./styles/compact.css")
 @Route(value = "today", layout = MainLayout.class)
 @PageTitle("Today | Nei")
 public class TodayView extends NeiView {
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
+
     private final TaskUiService tasks;
     private final SettingsUiService settings;
     private final UiState state;
-    private String query = "";
-    private boolean detailOpen = true;
-
+    private boolean editing = false;     // true = the editor is showing instead of the list
+    private boolean focusAdd = false;    // put the cursor back in "Add a task" after adding one
 
     public TodayView(TaskUiService tasks, SettingsUiService settings, UiState state) {
         this.tasks = tasks;
         this.settings = settings;
         this.state = state;
-        if (state.selected == null && !tasks.all().isEmpty()) state.selected = tasks.all().get(0);
         refresh();
     }
 
     @Override
     protected void refresh() {
         removeAll();
-        add(buildToday());
+        add(editing && state.selected != null ? buildEditorCard() : buildListCard());
     }
 
     private void alarmDialog(TaskItem t) {
         TaskDialogs.openAlarm(t, tasks, settings, this::refresh);
     }
 
-    private Component buildToday() {
-        Div wrap = detailOpen ? new Div(buildMain(), buildDetail()) : new Div(buildMain());
-        wrap.addClassName("nei-today");
-        if (!detailOpen) wrap.addClassName("detail-closed");
-        return wrap;
+    // ---------------- the list card ----------------
+
+    private Component buildListCard() {
+        Div card = new Div();
+        card.addClassName("nei-c");
+        card.add(buildHeader(), buildBody(), buildAddRow());
+        return card;
     }
 
-    // ---------------- LEFT ZONE: header bar + add + list ----------------
+    private Component buildHeader() {
+        LocalDate today = LocalDate.now();
+        Span day = new Span(today.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)));
+        day.addClassName("nei-c-day");
+        Span date = new Span(today.format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)));
+        date.addClassName("nei-c-date");
+        Div title = new Div(day, date);
+        title.addClassName("nei-c-title");
 
-    private Component buildMain() {
-        Div main = new Div();
-        main.addClassName("nei-today-main");
-        main.add(buildBar(), buildAddRow(), buildList());
-        return main;
+        // the "..." button filters by list
+        Button more = new Button(new Icon(VaadinIcon.ELLIPSIS_DOTS_H));
+        more.addClassName("nei-c-more");
+        more.getElement().setAttribute("title", "Show: All / Personal / Work");
+        more.getElement().setAttribute("aria-label", "Filter tasks");
+        ContextMenu menu = new ContextMenu(more);
+        menu.setOpenOnClick(true);
+        menu.addItem(filterLabel("All", null), e -> setFilter(null));
+        menu.addItem(filterLabel("Personal", "Personal"), e -> setFilter("Personal"));
+        menu.addItem(filterLabel("Work", "Work"), e -> setFilter("Work"));
+
+        Div head = new Div(title, more);
+        head.addClassName("nei-c-head");
+        return head;
     }
 
-    private Component buildBar() {
-        Div bar = new Div();
-        bar.addClassName("nei-today-bar");
+    private String filterLabel(String label, String list) {
+        boolean on = (list == null && state.listFilter == null) || (list != null && list.equals(state.listFilter));
+        return (on ? "\u2713  " : "     ") + label;
+    }
 
-        Div left = new Div();
-        left.addClassName("nei-bar-left");
-        Span greet = new Span("Good day, " + settings.account().userName + ".");
-        greet.addClassName("nei-greet");
-        Span sub = new Span("Keep the momentum going.");
-        sub.addClassName("nei-greet-sub");
-        Span date = new Span(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMM d")));
-        date.addClassName("nei-date");
-        left.add(greet, sub, date);
+    private void setFilter(String list) {
+        state.listFilter = list;
+        refresh();
+    }
 
-        Div right = new Div();
-        right.add(panelToggle());
-        bar.add(left, right);
-        right.addClassName("nei-bar-right");
+    private Component buildBody() {
+        Div body = new Div();
+        body.addClassName("nei-c-body");
 
-        TextField search = new TextField();
-        search.addClassName("nei-bar-search");
-        search.setPlaceholder("Search tasks");
-        search.setPrefixComponent(new Icon(VaadinIcon.SEARCH));
-        search.setValue(query);
-        search.setValueChangeMode(ValueChangeMode.EAGER);
-        search.addValueChangeListener(e -> {
-            query = e.getValue() == null ? "" : e.getValue();
-            refresh();
-        });
+        List<TaskItem> open = tasks.all().stream()
+                .filter(t -> !t.done)
+                .filter(t -> state.listFilter == null || state.listFilter.equals(t.list))
+                .toList();
+        List<TaskItem> scheduled = open.stream()
+                .filter(t -> startOf(t.time) != null)
+                .sorted(Comparator.comparing((TaskItem t) -> startOf(t.time)))
+                .toList();
+        List<TaskItem> plain = open.stream()
+                .filter(t -> startOf(t.time) == null)
+                .toList();
 
-        Div pills = new Div();
-        pills.addClassName("nei-pills");
-        pills.add(pill("All", null));
-        pills.add(pill("Personal", "Personal"));
-        pills.add(pill("Work", "Work"));
-
-        Span count = new Span(String.valueOf(openCount(state.listFilter)));
-        count.addClassName("nei-count2");
-        count.getElement().setAttribute("title", "open tasks");
-
-        right.add(search, pills, count);
-        if (openCount(null) > settings.account().maxTasksPerDay) {
-            Span over = new Span("⚠ over limit");
-            over.addClassName("nei-over");
-            right.add(over);
+        if (open.isEmpty()) {
+            Div empty = new Div(new Span("Nothing planned for today."));
+            empty.addClassName("nei-c-empty");
+            body.add(empty);
+            return body;
         }
-        bar.add(left, right);
-        return bar;
+
+        if (!scheduled.isEmpty()) {
+            body.add(section(scheduled.size() + " scheduled", scheduled, true));
+        }
+        if (!plain.isEmpty()) {
+            body.add(section(plain.size() + (plain.size() == 1 ? " task" : " tasks"), plain, false));
+        }
+
+        int limit = settings.account().maxTasksPerDay;
+        if (open.size() > limit) {
+            Div warn = new Div(new Span("Over your daily limit of " + limit + ". Consider moving one to tomorrow."));
+            warn.addClassName("nei-c-warn");
+            body.add(warn);
+        }
+        return body;
     }
 
-    private Component pill(String label, String list) {
-        Span p = new Span(label);
-        p.addClassName("nei-pillf");
-        boolean active = (list == null && state.listFilter == null) || (list != null && list.equals(state.listFilter));
-        if (active) p.addClassName("on");
-        p.getElement().addEventListener("click", ev -> {
-            state.listFilter = list;
+    private Component section(String strong, List<TaskItem> rows, boolean timed) {
+        Span a = new Span("You have ");
+        Span b = new Span(strong);
+        b.addClassName("nei-c-strong");
+        Span c = new Span(" today");
+        Div line = new Div(a, b, c);
+        line.addClassName("nei-c-line");
+
+        Div list = new Div();
+        list.addClassName("nei-c-list");
+        rows.forEach(t -> list.add(taskRow(t, timed)));
+
+        Div sec = new Div(line, list);
+        sec.addClassName("nei-c-sec");
+        return sec;
+    }
+
+    private Component taskRow(TaskItem t, boolean timed) {
+        // the circle: finish the task
+        Div check = new Div();
+        check.addClassName("nei-c-check");
+        check.getElement().setAttribute("role", "checkbox");
+        check.getElement().setAttribute("aria-checked", "false");
+        check.getElement().setAttribute("title", "Mark as done");
+        check.addClickListener(e -> {
+            t.done = true;
+            tasks.save(t);
             refresh();
         });
-        return p;
+
+        // the text: open the editor
+        Div text = new Div();
+        text.addClassName("nei-c-text");
+        Span name = new Span(t.title);
+        text.add(name);
+        LocalTime start = startOf(t.time);
+        if (timed && start != null) {
+            Span at = new Span(" at ");
+            at.addClassName("nei-c-at");
+            Span time = new Span(start.format(CLOCK));
+            time.addClassName("nei-c-time");
+            text.add(at, time);
+        }
+        text.addClickListener(e -> {
+            state.selected = t;
+            editing = true;
+            refresh();
+        });
+
+        Div row = new Div(check, text);
+        row.addClassName("nei-c-row");
+
+        if (t.due != null && !t.due.equals(LocalDate.now())) {
+            Span when = new Span(t.due.format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)));
+            when.addClassName("nei-c-meta");
+            row.add(when);
+        }
+        Span dot = new Span();
+        dot.addClassName("nei-c-dot");
+        dot.addClassName("Work".equals(t.list) ? "is-work" : "is-personal");
+        dot.getElement().setAttribute("title", t.list);
+        row.add(dot);
+        return row;
     }
 
     private Component buildAddRow() {
-        Div row = new Div();
-        row.addClassName("nei-add-row");
-
         TextField add = new TextField();
         add.addClassName("nei-add");
-        add.setPlaceholder("Add new task");
+        add.setPlaceholder("Add a task");
         add.setPrefixComponent(new Icon(VaadinIcon.PLUS));
         add.setWidthFull();
-
-        Button addBtn = new Button();
-        addBtn.setIcon(new Icon(VaadinIcon.PLUS));
-        addBtn.addClassName("nei-add-btn");
-        addBtn.getElement().setAttribute("aria-label", "Add task");
-        addBtn.addClickListener(e -> addTask(add));
-
+        add.setValueChangeMode(ValueChangeMode.EAGER);   // so Enter always sees what was typed
         add.getElement()
                 .addEventListener("keydown", ev -> addTask(add))
                 .setFilter("event.key === 'Enter'");
 
-        row.add(add);
-        row.add(addBtn);
+        Div row = new Div(add);
+        row.addClassName("nei-c-add");
+        if (focusAdd) {
+            focusAdd = false;
+            add.focus();
+        }
         return row;
     }
 
     private void addTask(TextField field) {
         String value = field.getValue();
-        if (value == null || value.isBlank()) {
-            Notification.show("Type a task first");
-            return;
-        }
-
+        if (value == null || value.isBlank()) return;
         String list = state.listFilter == null ? "Personal" : state.listFilter;
-        TaskItem t = new TaskItem(value.trim(), list, LocalDate.now(), false);
-        tasks.add(t);
-        state.selected = t;
+        tasks.add(new TaskItem(value.trim(), list, LocalDate.now(), false));
+        focusAdd = true;
         refresh();
     }
 
-    private Component buildList() {
-        Div list = new Div();
-        list.addClassName("nei-task-list");
-
-        String q = query.toLowerCase();
-        List<TaskItem> rows = new ArrayList<>();
-        tasks.all().stream()
-                .filter(t -> !t.done)
-                .filter(t -> state.listFilter == null || t.list.equals(state.listFilter))
-                .filter(t -> q.isBlank() || contains(t.title, q) || contains(t.note, q) || contains(t.description, q))
-                .forEach(rows::add);
-
-        if (rows.isEmpty()) {
-            Div empty = new Div(q.isBlank() ? "Nothing here — add a task above." : "No tasks match “" + query + "”.");
-            empty.addClassName("nei-empty");
-            list.add(empty);
-        } else {
-            rows.forEach(t -> list.add(taskRow(t)));
+    /** "09:00 - 10:00" -> 09:00, or null when the task has no time. */
+    private LocalTime startOf(String range) {
+        if (range == null || range.isBlank()) return null;
+        try {
+            return LocalTime.parse(range.trim().split("[\\s-]+")[0]);
+        } catch (Exception e) {
+            return null;
         }
-        return list;
     }
 
-    private boolean contains(String s, String q) {
-        return s != null && s.toLowerCase().contains(q);
-    }
+    // ---------------- the editor card ----------------
 
-    private Component taskRow(TaskItem t) {
-        Div row = new Div();
-        row.addClassName("nei-task");
-        if (t == state.selected) row.addClassName("selected");
-        if (t.done) row.addClassName("done");
-
-        Checkbox cb = new Checkbox();
-        cb.setValue(t.done);
-        cb.addValueChangeListener(e -> {
-            t.done = e.getValue();
-            tasks.save(t);
+    private Component buildEditorCard() {
+        Button back = new Button("Today", new Icon(VaadinIcon.ANGLE_LEFT));
+        back.addClassName("nei-c-back");
+        back.addClickListener(e -> {
+            editing = false;
             refresh();
         });
+        Div head = new Div(back);
+        head.addClassName("nei-c-head");
 
-        Div body = new Div();
-        body.addClassName("nei-task-body");
-        Span title = new Span(t.title);
-        title.addClassName("nei-task-title");
-        body.add(title);
+        Div editor = new Div(detEditor(state.selected));
+        editor.addClassName("nei-c-editor");
 
-        Div flags = new Div();
-        flags.addClassName("nei-task-flags");
-
-        if (t.due != null) {
-            Span f = new Span(t.due.format(DateTimeFormatter.ofPattern("MMM d")));
-            f.addClassName("nei-flag");
-            f.addClassName("nei-flag-date");
-            flags.add(f);
-        }
-
-        Span lf = new Span(t.list);
-        lf.addClassName("nei-flag");
-        lf.addClassName("nei-flag-list");
-        lf.addClassName("Work".equals(t.list) ? "is-work" : "is-personal");
-        flags.add(lf);
-
-        if (!t.subs.isEmpty()) {
-            Span f = new Span(t.subs.size() + " sub");
-            f.addClassName("nei-flag");
-            flags.add(f);
-        }
-
-        if (t.alarm != null) {
-            Span f = new Span("⏰ " + t.alarm + "m");
-            f.addClassName("nei-flag");
-            f.addClassName("nei-flag-alarm");
-            flags.add(f);
-        }
-
-        if (flags.getChildren().findAny().isPresent()) body.add(flags);
-
-        Icon chevron = new Icon(VaadinIcon.ANGLE_RIGHT);
-        chevron.addClassName("nei-task-go");
-
-        row.add(cb, body, chevron);
-        row.addClickListener(e -> {
-            state.selected = t;
-            detailOpen = true;
-            refresh();
-        });
-        return row;
+        Div card = new Div(head, editor);
+        card.addClassName("nei-c");
+        return card;
     }
 
-    // ---------------- RIGHT ZONE: inspector (never dead) ----------------
-
-    private Component buildDetail() {
-        Div panel = new Div();
-        panel.addClassName("nei-detail");
-        if (state.selected == null) panel.add(detEmpty());
-        else panel.add(detEditor(state.selected));
-        return panel;
-    }
-
-    private Component detEmpty() {
-        Div wrap = new Div();
-        wrap.addClassName("nei-det-empty");
-
-        Div cat = new Div();
-        cat.addClassName("nei-det-empty-cat");
-
-        Span head = new Span("Today at a glance");
-        head.addClassName("nei-det-empty-head");
-
-        Div glance = new Div();
-        glance.addClassName("nei-det-glance");
-        glance.add(statLine("#ef6f6c", "Personal", openCount("Personal")));
-        glance.add(statLine("#4cc3d9", "Work", openCount("Work")));
-        glance.add(statLine("var(--nei-muted)", "All open", openCount(null)));
-
-        Span hint = new Span("Select a task to edit it here.");
-        hint.addClassName("nei-det-hint");
-
-        wrap.add(cat, head, glance, hint);
-
-        if (openCount(null) > settings.account().maxTasksPerDay) {
-            Div warn = new Div("You're over your daily limit of " + settings.account().maxTasksPerDay
-                    + ". Consider moving one to tomorrow.");
-            warn.addClassName("nei-warn");
-            wrap.add(warn);
-        }
-        return wrap;
-    }
-
-    private Component statLine(String color, String label, int n) {
-        Dot dot = new Dot(color);
-        Span l = new Span(label);
-        Span c = new Span(String.valueOf(n));
-        c.addClassName("nei-stat-n");
-        Div row = new Div(dot, l, c);
-        row.addClassName("nei-stat-line");
-        return row;
-    }
-
-    /** tiny coloured dot span (inline bg, so css stays colour-agnostic) */
-    private static final class Dot extends Span {
-        Dot(String color) {
-            addClassName("nei-dot");
-            getStyle().set("background", color);
-        }
-    }
+    // ---------------- task editor (unchanged from the old Today page) ----------------
 
     private Component detEditor(TaskItem t) {
         Div wrap = new Div();
@@ -354,6 +305,7 @@ public class TodayView extends NeiView {
         // start/end pickers + duration chips (reads/writes the same "09:00 - 10:00" string)
         TimeRangeField time = new TimeRangeField();
         time.setValue(t.time == null ? "" : t.time);
+        time.setNextStartSupplier(() -> nextFreeStart(t, due.getValue()));
 
         Div tags = new Div(tag("Tag 1", "tag-a"), tag("+ Add tag", "tag-c"));
         tags.addClassName("nei-tags");
@@ -383,7 +335,7 @@ public class TodayView extends NeiView {
             String v = subInput.getValue() == null ? "" : subInput.getValue().trim();
             if (v.isEmpty()) return;
 
-            SubItem s = new SubItem(v, false);
+            SubItem s = new SubItem(v,false);   // adjust to your SubItem constructor
             t.subs.add(s);
             tasks.save(t);
 
@@ -428,6 +380,7 @@ public class TodayView extends NeiView {
             if (state.running == t) state.running = null;
             tasks.delete(t);
             state.selected = null;
+            editing = false;
             refresh();
         });
 
@@ -447,6 +400,7 @@ public class TodayView extends NeiView {
             t.time = time.getValue();
             tasks.save(t);
             Notification.show("Saved");
+            editing = false;
             refresh();
         });
 
@@ -463,6 +417,32 @@ public class TodayView extends NeiView {
                 sec("Reminder", alarmBtn),
                 actions);
         return wrap;
+    }
+
+    /** Start for a new task: end of the last task on that date; never in the past; 09:00 if nothing else. */
+    private LocalTime nextFreeStart(TaskItem current, LocalDate day) {
+        LocalDate d = day == null ? LocalDate.now() : day;
+        LocalTime latest = null;
+        for (TaskItem x : tasks.all()) {
+            if (x == current || x.done || x.due == null || !x.due.equals(d)) continue;
+            LocalTime end = endOf(x.time);
+            if (end != null && (latest == null || end.isAfter(latest))) latest = end;
+        }
+        if (d.equals(LocalDate.now())) {
+            LocalTime now = LocalTime.now().withSecond(0).withNano(0);
+            now = now.plusMinutes((5 - now.getMinute() % 5) % 5);
+            if (latest == null || now.isAfter(latest)) return now;
+        }
+        return latest != null ? latest : LocalTime.of(9, 0);
+    }
+
+    private LocalTime endOf(String range) {
+        if (range == null || !range.contains("-")) return null;
+        try {
+            return LocalTime.parse(range.split("-")[1].trim());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** One subtask row; toggling the checkbox saves immediately. */
@@ -514,18 +494,5 @@ public class TodayView extends NeiView {
         s.addClassName("nei-tag");
         s.addClassName(cls);
         return s;
-    }
-
-    private Component panelToggle() {
-        Button b = new Button(new Icon(detailOpen ? VaadinIcon.ANGLE_DOUBLE_RIGHT : VaadinIcon.ANGLE_DOUBLE_LEFT));
-        b.addClassName("nei-panel-btn");
-        String tip = detailOpen ? "Hide details" : "Show details";
-        b.getElement().setAttribute("title", tip);
-        b.getElement().setAttribute("aria-label", tip);
-        b.addClickListener(e -> {
-            detailOpen = !detailOpen;
-            refresh();
-        });
-        return b;
     }
 }

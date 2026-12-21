@@ -20,10 +20,7 @@ public class MockNoteUiService implements NoteUiService {
         LocalDate d = LocalDate.now();
         String[] c = Palette.NOTE_COLORS;
         notes.add(new NoteItem("This is my first Nei note. I'll write how the day went here.", c[0], d, false));
-        notes.add(new NoteItem("Mornings work best for deep work. Move calls after lunch.", c[1], d.minusDays(1), true));
-        notes.add(new NoteItem("Too many tasks on Tuesday. Cap the day at 5.", c[2], d.minusDays(3), false));
-        notes.add(new NoteItem("Reading 20 pages before bed felt good.", c[3], d.minusDays(5), false));
-        notes.add(new NoteItem("Ideas for the weekend plan.", c[4], d.minusDays(6), false));
+
     }
 
     @Override public List<NoteItem> all() { return notes; }

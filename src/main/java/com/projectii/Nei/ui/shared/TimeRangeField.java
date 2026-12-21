@@ -1,5 +1,7 @@
 package com.projectii.Nei.ui.shared;
 
+// Keep your own package line at the top (same package as TodayView's other UI classes).
+
 import com.vaadin.flow.component.customfield.CustomField;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -10,6 +12,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 public class TimeRangeField extends CustomField<String> {
 
@@ -18,6 +21,13 @@ public class TimeRangeField extends CustomField<String> {
     private final TimePicker start = new TimePicker();
     private final TimePicker end = new TimePicker();
     private final Span summary = new Span();
+
+    /** Gives the start time for a new task (the end of the previous task). Set from TodayView. */
+    private Supplier<LocalTime> nextStart = () -> null;
+
+    public void setNextStartSupplier(Supplier<LocalTime> s) {
+        this.nextStart = s;
+    }
 
     public TimeRangeField() {
         addClassName("nei-timerange");
@@ -50,9 +60,13 @@ public class TimeRangeField extends CustomField<String> {
         c.addClassName("nei-tr-chip");
         c.addClickListener(e -> {
             if (start.getValue() == null) {
-                // default start = now, rounded up to the next 5 min
-                LocalTime now = LocalTime.now().withSecond(0).withNano(0);
-                start.setValue(now.plusMinutes(5 - (now.getMinute() % 5)));
+                // start = end of the previous task; if there is none, now rounded up to 5 min
+                LocalTime s = nextStart.get();
+                if (s == null) {
+                    LocalTime now = LocalTime.now().withSecond(0).withNano(0);
+                    s = now.plusMinutes((5 - now.getMinute() % 5) % 5);
+                }
+                start.setValue(s);
             }
             end.setValue(start.getValue().plusMinutes(minutes));
         });

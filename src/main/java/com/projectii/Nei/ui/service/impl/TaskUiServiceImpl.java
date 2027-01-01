@@ -2,10 +2,7 @@ package com.projectii.Nei.ui.service.impl;
 
 import com.projectii.Nei.enums.TaskCategory;
 import com.projectii.Nei.enums.TaskStatus;
-import com.projectii.Nei.model.Alarm;
-import com.projectii.Nei.model.SubTasks;
-import com.projectii.Nei.model.Task;
-import com.projectii.Nei.model.TaskLink;
+import com.projectii.Nei.model.*;
 import com.projectii.Nei.repository.TaskLinkRepository;
 import com.projectii.Nei.repository.TaskRepository;
 import com.projectii.Nei.ui.model.SubItem;
@@ -68,7 +65,7 @@ public class TaskUiServiceImpl implements TaskUiService {
             UUID n = nextOf.get(t.getId());
             fresh.get(t.getId().toString()).next = (n == null) ? null : fresh.get(n.toString());
         }
-        cache.keySet().retainAll(fresh.keySet());   // forget deleted / other-day tasks
+        cache.entrySet().removeIf(e -> !fresh.containsKey(e.getKey()) && e.getValue().note.isBlank());
         return new ArrayList<>(fresh.values());
     }
 
@@ -114,6 +111,15 @@ public class TaskUiServiceImpl implements TaskUiService {
 
         t.getSubTasks().clear();                      // orphanRemoval deletes the old rows
         for (SubItem s : item.subs) t.addSubTask(fromSub(s));
+
+        String text = item.note == null ? "" : item.note;
+        if (t.getNotes() != null) {
+            t.getNotes().setNote(text);
+        } else if (!text.isBlank()) {
+            Notes n = new Notes();
+            n.setNote(text);
+            t.setNotes(n);
+        }
 
         taskRepo.save(t);
     }
@@ -295,5 +301,14 @@ public class TaskUiServiceImpl implements TaskUiService {
         st.setNameOfSubTask(s.title);
         st.setDone(s.done);
         return st;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TaskItem> withNotes() {
+        return taskRepo.findByNotesIsNotNull().stream()
+                .map(this::toItem)
+                .filter(t -> !t.note.isBlank())
+                .toList();
     }
 }

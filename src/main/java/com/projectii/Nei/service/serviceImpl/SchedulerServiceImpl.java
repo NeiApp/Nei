@@ -132,10 +132,16 @@ public class SchedulerServiceImpl implements SchedulerService {
                 waitingUntil);
     }
 
+    private Optional<Task> firstOpen(Task t) {
+        Optional<Task> cur = Optional.of(t);
+        while (cur.isPresent() && cur.get().getStatus() != TaskStatus.PENDING)
+            cur = linkRepo.findByFromTask(cur.get()).map(TaskLink::getToTask);
+        return cur;
+    }
+
     private Optional<Task> nextChainStart(LocalDate date) {
         return taskRepo.findChainStarts(date).stream()
-                .filter(t -> t.getStatus() != TaskStatus.DONE)
-                .findFirst();
+                .map(this::firstOpen).flatMap(Optional::stream).findFirst();
     }
 
     // ------------------------------------------------------------------ the timer

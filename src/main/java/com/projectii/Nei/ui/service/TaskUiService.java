@@ -28,4 +28,6 @@ public interface TaskUiService {
 
     /** Backend today: nothing. Clears the "next" link from one task. */
     void unlink(String fromId, String toId);
+
+    default List<TaskItem> withNotes() { return all(); }
 }

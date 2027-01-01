@@ -14,11 +14,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 import com.projectii.Nei.ui.model.*;
 import com.projectii.Nei.ui.service.*;
@@ -138,7 +134,11 @@ public class NotesView extends NeiView implements AfterNavigationObserver {
             rows.add(Row.ofNote(n));
         }
 
-        for (TaskItem t : tasks.all()) {
+        // every task that has a note (any day), plus the one you opened
+        Set<TaskItem> noted = new LinkedHashSet<>(tasks.withNotes());
+        if (state.selected != null) noted.add(state.selected);
+
+        for (TaskItem t : noted) {
             boolean blank = t.note == null || t.note.isBlank();
             if (blank && t != state.selected) continue;
             rows.add(Row.ofTask(t, "Work".equals(t.list) ? Palette.NOTE_COLORS[3] : Palette.NOTE_COLORS[0]));

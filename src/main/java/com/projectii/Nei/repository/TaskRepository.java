@@ -28,6 +28,8 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     @Query("select distinct t from Task t left join fetch t.subTasks")
     List<Task> findAllWithSubTasks();
 
+    List<Task> findByNotesIsNotNull();
+
     // threaded tasks only: has a thread out, no thread in
     @Query("""
         select t from Task t

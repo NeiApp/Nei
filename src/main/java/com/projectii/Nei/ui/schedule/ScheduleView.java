@@ -136,7 +136,7 @@ public class ScheduleView extends NeiView {
         for (TaskItem t : tasks.all()) {
             if (t.x < 0) { t.x = 40 + (i % 4) * 250; t.y = 60 + (i / 4) * 150; tasks.save(t); }
             i++;
-            if (t.done && run == null) continue;     // run is over: hide finished tasks
+            if (t.done) continue;      // run is over: hide finished tasks
             shown++;
             canvas.add(flowNode(t));
         }
